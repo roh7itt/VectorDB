@@ -56,7 +56,7 @@ dialog::backdrop{background:#0c223a80}
 #answers p{white-space:pre-wrap;margin:8px 0}
 #passages{max-height:440px;overflow:auto}
 #passages details{border-top:1px solid var(--line);padding-top:12px}
-@media(max-width:850px){.grid{grid-template-columns:1fr}.visual{order:2}.filters{grid-template-columns:1fr 1fr;gap:10px}.card,.map{padding:16px}main{margin-top:23px}nav{order:3;width:100%}header{gap:12px}nav button{flex:1}.legend{gap:10px}.search button{padding:13px 15px}}
+@media(max-width:850px){.grid{grid-template-columns:1fr}.visual{order:2}.filters{grid-template-columns:1fr 1fr;gap:10px}.card,.map{padding:16px}main{margin-top:23px}nav{order:3;width:100%}header{gap:12px}nav button{flex:1;padding:9px 4px}.legend{gap:10px}.search button{padding:13px 15px}}
 </style></head>
 <body>
 <header><div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#344cdc"/><path d="M8 10L17 26L28 9M17 26L17 13" stroke="white" stroke-width="2.5" fill="none"/><g fill="#81f1c8"><circle cx="8" cy="10" r="3"/><circle cx="17" cy="26" r="3"/><circle cx="28" cy="9" r="3"/></g><circle cx="17" cy="13" r="3" fill="white"/></svg>VectorDB</div>
@@ -113,13 +113,13 @@ function textToEmbedding(text) {
       for (const kw of kws) if (w.includes(kw)||kw.startsWith(w)) { s[cat]+=0.35; break; }
   const mx = Math.max(...Object.values(s), 0.01);
   const n = v => Math.min(v/mx*0.88, 0.94);
-  const jitter = () => (0)*.04;
+
   const emb = new Array(16).fill(0.08);
   const fill = (i,score) => {
     if (score<.01) return;
     const b = n(score);
-    emb[i]=Math.max(.05,b+jitter()); emb[i+1]=Math.max(.05,b+jitter());
-    emb[i+2]=Math.max(.05,b*.92+jitter()); emb[i+3]=Math.max(.05,b*.87+jitter());
+    emb[i]=Math.max(.05,b); emb[i+1]=Math.max(.05,b);
+    emb[i+2]=Math.max(.05,b*.92); emb[i+3]=Math.max(.05,b*.87);
   };
   fill(0,s.cs); fill(4,s.math); fill(8,s.food); fill(12,s.sports);
   return emb;
@@ -167,7 +167,7 @@ async function task(fn){
 }
 function form(id,fn){$(id).onsubmit=e=>{e.preventDefault();let b=e.submitter;task(async()=>{const old=b.textContent;b.disabled=true;b.textContent='Working…';try{await fn(b.value)}finally{b.disabled=false;b.textContent=old}})}}
 async function request(url,options){
- const r=await fetch(url,options),d=await r.json()
+ const r=await fetch(url,options),d=r.status===204?{}:await r.json()
  if(!r.ok)throw Error(d.msg||d.message||d.error_description||d.error||'Request failed')
  return d
 }
@@ -198,7 +198,7 @@ function draw(hover){
   let cx=avg('x'),cy=avg('y'),color=colors[cat]
   const grad=g.createRadialGradient(cx,cy,0,cx,cy,100);grad.addColorStop(0,color+'35');grad.addColorStop(1,color+'00')
   g.fillStyle=grad;g.fillRect(cx-100,cy-100,200,200)
-  g.fillStyle=color;g.font='600 12px system-ui';g.textAlign='center';g.fillText(name,Math.max(40,Math.min(w-40,cx)),cy<h/2?Math.max(15,Math.min(...list.map(p=>p.y))-24):Math.min(h-5,Math.max(...list.map(p=>p.y))+34))
+  g.fillStyle=color;g.font='600 12px system-ui';g.textAlign='center';g.fillText(name,Math.max(40,Math.min(w-40,cx)),(cat==='cs'?false:cy<h/2)?Math.max(15,Math.min(...list.map(p=>p.y))-24):Math.min(h-5,Math.max(...list.map(p=>p.y))+34))
  }
  for(const p of points){
   let hit=matches.find(m=>m.id===p.id);g.fillStyle=colors[p.category]||'white'
@@ -248,10 +248,26 @@ function cloud(path,method='GET',body){
  if(user)headers.Authorization='Bearer '+user.access_token
  return request(conf.url+path,{method,headers,body:JSON.stringify(body)})
 }
+async function ensureIndex(){
+ if(!chunks.length)return
+ const current=await api('/doc/list')
+ if(current.length===chunks.length&&current.every((c,i)=>c.id===chunks[i].id&&c.preview===chunks[i].preview))return
+ if(!user)throw Error('Guest session expired. Reload to start a new session.')
+ await restore(chunks.map(c=>({title:c.title,text:c.preview})))
+ renderDocs()
+}
+async function restore(parts){
+ const previous=sid
+ sid=crypto.randomUUID()
+ try{
+  for(const part of parts)await api('/doc/insert',part)
+  chunks=await api('/doc/list')
+ }catch(e){sid=previous;throw e}
+}
 async function save(){
  if(!user)return
  const data={content:{chunks:chunks.map(({title,preview})=>({title,text:preview})),history:historyList,model:conf.embedModel,dims:(await api('/status')).docDims},version:crypto.randomUUID()}
- const r=await cloud('/rest/v1/workspaces'+(version?'?version=eq.'+version:''),version?'PATCH':'POST',data)
+ const r=await cloud('/rest/v1/workspaces'+(version?'?version=eq.'+version:''),version?'PATCH':'POST',data).catch(e=>{throw Error('Changes are unsaved. '+e.message)})
  if(!r.length)throw Error('Another tab changed this workspace. Changes here are unsaved.')
  version=r[0].version
 }
@@ -261,7 +277,7 @@ function renderDocs(){
  $('passages').replaceChildren();$('answers').replaceChildren()
  for(const c of chunks){
   let entry=el('details',''),del=el('button','Delete passage')
-  del.onclick=()=>task(async()=>{await api('/doc/delete/'+c.id,undefined,'DELETE');chunks=chunks.filter(x=>x.id!==c.id);historyList=[];renderDocs();await save()})
+  del.onclick=()=>task(async()=>{await ensureIndex();await api('/doc/delete/'+c.id,undefined,'DELETE');chunks=chunks.filter(x=>x.id!==c.id);historyList=[];renderDocs();await save()})
   entry.append(el('summary',c.title+' · '+c.words+' words'),el('p',c.preview),del,el('small',' Deleting clears chat history.'));$('passages').append(entry)
  }
  for(const a of historyList){
@@ -271,18 +287,20 @@ function renderDocs(){
  }
 }
 $('file').onchange=()=>task(async()=>{let f=$('file').files[0];if(!f)return;if(f.size>48000)throw Error('File too large');$('title').value=f.name;$('body').value=await f.text()})
-form('upload',async()=>{await api('/doc/insert',{title:$('title').value,text:$('body').value});chunks=await api('/doc/list');$('upload').reset();renderDocs();await save();notify('Document indexed')})
+form('upload',async()=>{await ensureIndex();await api('/doc/insert',{title:$('title').value,text:$('body').value});chunks=await api('/doc/list');$('upload').reset();renderDocs();await save();notify('Document indexed')})
 form('ask',async mode=>{
+ await ensureIndex()
  let question=$('question').value,d=await api('/doc/'+(mode||'ask'),{question})
  historyList=[{question,...d},...historyList].slice(0,15);renderDocs();await save()
 })
 $('account').onclick=()=>task(async()=>{
  if(!user){$('login').showModal();return}
- try{await api('/reset',{})}finally{location.reload()}
+ try{await Promise.allSettled([api('/reset',{}),cloud('/auth/v1/logout?scope=local','POST')])}finally{location.reload()}
 })
 $('close').onclick=()=>$('login').close()
 form('auth',async mode=>{
- if(!conf.url)throw Error('Accounts are unavailable on this server')
+ if(!conf?.url)throw Error('Accounts are unavailable on this server')
+ await ensureIndex()
  const register=mode==='register'
  const session=await cloud('/auth/v1/'+(register?'signup':'token?grant_type=password'),'POST',{email:$('email').value,password:$('password').value})
  if(!session.access_token){$('authMsg').textContent='Check your email to confirm, then return here to sign in.';return}
@@ -292,10 +310,8 @@ form('auth',async mode=>{
  const [row]=await cloud('/rest/v1/workspaces?select=content,version')
  if(row){
  if(chunks.length&&!confirm('Replace these temporary passages with your saved workspace?')){user=null;return}
- sid=crypto.randomUUID()
- for(const part of row.content.chunks)await api('/doc/insert',part)
- const restored=await api('/doc/list')
- chunks=restored;version=row.version;historyList=row.content.history
+ await restore(row.content.chunks)
+ version=row.version;historyList=row.content.history
  }else await save()
  }catch(e){user=null;sid=old;throw e}
  $('auth').reset();$('login').close();$('account').textContent='Sign out';renderDocs();tab(true)
