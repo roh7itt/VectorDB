@@ -42,7 +42,7 @@ public class Server {
     static class Space {
         volatile long last;
         Index demo=seed, docs=new Index(List.of());
-        int next=21, serial=1, calls;
+        int next=Collections.max(seed.items.keySet())+1, serial=1, calls;
         long window;
         final Map<Integer,String> titles=new HashMap<>();
         synchronized Object route(String route,Map<String,String> p,JsonObject body) throws Exception {

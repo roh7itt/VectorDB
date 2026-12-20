@@ -2,6 +2,8 @@
 
 A Java 21 vector search lab with an interactive PCA map and private document search. Based on [Your-OWN-AI](https://github.com/perryvegehan/Your-OWN-AI) by perryvegehan (MIT). The demo vectors, keyword encoding and PCA are adapted from that project.
 
+The search lab has 50 examples across Computing, Math, Food, Sports, Music, Science, Travel, Nature, Art and History. Choose a category below the map or search for an example such as guitar or Tokyo. Category buttons run a nearest-neighbor search. With more than five neighbors, related categories can appear too.
+
 ## Run locally
 
 Build with Docker and run from the project directory.

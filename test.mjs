@@ -6,7 +6,16 @@ async function api(route,data,method=data?'POST':'GET',id=guest,status=200){
  assert.equal(r.status,status,route)
  return r.json()
 }
-assert.equal((await api('/items')).length,20)
+const seeds=await api('/items')
+assert.equal(seeds.length,50)
+assert.equal(new Set(seeds.map(i=>i.category)).size,10)
+for(const category of new Set(seeds.map(i=>i.category))){
+ const group=seeds.filter(i=>i.category===category)
+ assert.equal(group.length,5)
+ const hits=(await api('/search?v='+group[0].embedding)).results
+ assert.equal(hits.length,5)
+ assert.ok(hits.every(i=>i.category===category),category)
+}
 let v=Array(16).fill(0)
 let {id}=await api('/insert',{metadata:'Example',category:'math',embedding:v})
 let recall=[]
@@ -19,7 +28,7 @@ for(const metric of ['cosine','euclidean','manhattan']){
  }
 }
 console.log('Mean recall',recall.reduce((a,b)=>a+b)/recall.length)
-assert.equal((await api('/benchmark?v='+v)).itemCount,21)
+assert.equal((await api('/benchmark?v='+v)).itemCount,seeds.length+1)
 assert.ok((await api('/delete/'+id,undefined,'DELETE')).ok)
 await api('/search?v=1,2',undefined,'GET',guest,400)
 const result=await api('/doc/insert',{title:'Policy',text:'Our refund period is thirty days. The cafeteria sells hot chocolate.'})

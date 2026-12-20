@@ -23,7 +23,7 @@ Use the extracted project as the working copy. Keep [Your-OWN-AI](https://github
 
 Use Java 21 as the proposed baseline. Review the draft in `Index.java` and the extracted records in `demo.json` against `main.cpp`. Keep the original source available until the replacement passes the checks below.
 
-- Load the 20 original 16-dimensional vectors across computer science, mathematics, food and sports. Keep model-generated document embeddings in a separate index with their own dimension.
+- Preserve the 20 original 16-dimensional vectors and 30 examples for Music, Science, Travel, Nature, Art and History. Keep the map, category buttons and insert menu in sync. Keep model-generated document embeddings in a separate index with their own dimension.
 - Support brute force, KD-tree and HNSW search with cosine, Euclidean and Manhattan distance. Rank by increasing distance. Report actual timings in microseconds.
 - Preserve the JSON contracts used by `index.html`. Validate dimensions, finite values, request sizes and result counts. Return clear errors for invalid input. Keep reads and index updates consistent under concurrent requests.
 - Preserve local Ollama support. Split documents into chunks, embed with `nomic-embed-text`, retrieve the closest chunks and answer with `llama3.2`. Show sources. Keep demo search usable when Ollama is unavailable.
