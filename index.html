@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VectorDB · Search lab</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#16283a;--dim:#52667a;--line:#dce3ea;--blue:#344cdc;--mint:#81f1c8}
+body{margin:0;background:#f4f6fa;color:var(--ink);font:15px/1.5 'Segoe UI',system-ui,sans-serif}
+header,.row,nav,.brand,.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{background:white;padding:16px max(4%,(100% - 1360px)/2);border-bottom:1px solid var(--line);gap:4vw}
+.brand{font-size:22px;font-weight:750;letter-spacing:-1px;gap:8px}
+button,input,select,textarea{font:inherit;border:1px solid #cfd8e3;border-radius:10px;padding:10px 13px;background:white;color:inherit;max-width:100%}
+button{cursor:pointer;font-weight:600;font-size:14px;transition:.18s}
+button:hover{background:#e9eef9;border-color:#b1bedb}
+button:disabled{opacity:.55;cursor:wait}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #548cf5;outline-offset:3px}
+nav button{border:none;color:var(--dim)}
+nav button.active{background:#edf0ff;color:var(--blue)}
+.primary{background:var(--blue);color:white;border-color:transparent}
+.primary:hover{background:#2637ad}
+.end{margin-left:auto}
+main{width:min(92%,1360px);margin:36px auto}
+h1,h2,p{margin:0}
+h1{font-size:clamp(32px,3vw,45px);letter-spacing:-.05em;line-height:1.25}
+h2{font-size:18px;letter-spacing:-.025em}
+small,.sub,label{color:var(--dim);font-size:13px}
+.sub{font-size:15px;margin:6px 0 24px}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(340px,1fr);gap:20px;align-items:start;margin-top:20px}
+.card,.map,dialog{background:white;border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 3px 6px #28456605}
+.card+.card,.map+.card{margin-top:18px}
+.search input{flex:1;min-width:140px;font-size:17px}
+.search button{padding:13px 24px}
+.filters{display:grid;grid-template-columns:1fr 1fr .7fr auto;gap:18px;align-items:end;margin-top:14px}
+label{display:grid;gap:5px;font-weight:600}
+input,textarea,select{width:100%;font-weight:400}
+.map{background:#112639;color:#fff;border:none;position:relative;overflow:hidden}
+.map small{color:#becddd}
+#plot{width:100%;height:clamp(310px,33vw,450px);display:block}
+.legend{font-size:12px;gap:18px}
+i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.result{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:9px;padding:17px 0;border-top:1px solid var(--line);align-items:center}
+.result:hover{background:#f6f8fc}
+.result strong{display:block;font-size:14px}
+.num{font:13px monospace;color:var(--dim)}
+.pill{font-size:12px;background:#ebfaf2;color:#146345;border-radius:30px;padding:5px 11px;font-weight:600}
+.remove{padding:2px 7px;border:0;color:#7a4351}
+summary{cursor:pointer;font-weight:600}
+details>*+*,form>*+*,#answers>*,#passages>*{margin-top:14px}
+#hits,#benchmark{margin-top:16px}
+meter{width:100%;accent-color:var(--blue)}
+dialog{width:min(92vw,430px);color:inherit}
+dialog::backdrop{background:#0c223a80}
+#notice{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#15273a;color:white;border-radius:12px;padding:14px 20px;z-index:10;width:max-content;max-width:90%}
+#notice:empty,[hidden]{display:none!important}
+.card,dialog{overflow-wrap:anywhere;min-width:0}
+#answers article{background:#f2f5fb;border-radius:12px;padding:15px}
+#answers p{white-space:pre-wrap;margin:8px 0}
+#passages{max-height:440px;overflow:auto}
+#passages details{border-top:1px solid var(--line);padding-top:12px}
+@media(max-width:850px){.grid{grid-template-columns:1fr}.visual{order:2}.filters{grid-template-columns:1fr 1fr;gap:10px}.card,.map{padding:16px}main{margin-top:23px}nav{order:3;width:100%}header{gap:12px}nav button{flex:1}.legend{gap:10px}.search button{padding:13px 15px}}
+</style></head>
+<body>
+<header><div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#344cdc"/><path d="M8 10L17 26L28 9M17 26L17 13" stroke="white" stroke-width="2.5" fill="none"/><g fill="#81f1c8"><circle cx="8" cy="10" r="3"/><circle cx="17" cy="26" r="3"/><circle cx="28" cy="9" r="3"/></g><circle cx="17" cy="13" r="3" fill="white"/></svg>VectorDB</div>
+<nav><button id="labTab" class="active">Search lab</button><button id="docTab">Document chat</button></nav>
+<button class="end" id="account">Sign in</button></header>
+<main>
+<section id="lab">
+<div class="row"><h1>Explore vector space</h1><span class="pill end" id="count"></span></div>
+<p class="sub">Search a keyword-based demo and see how nearby vectors cluster.</p>
+<div class="card">
+<form id="search"><div class="row search"><input aria-label="Search demo vectors" id="query" required value="sushi" placeholder="Try binary tree, sushi or tennis"><button class="primary">Search ↗</button></div></form>
+<div class="filters">
+<label>Algorithm<select id="algo"><option value="hnsw">HNSW</option><option value="kdtree">KD-tree</option><option value="bruteforce">Brute force</option></select></label>
+<label>Distance<select id="metric"><option value="cosine">Cosine</option><option value="euclidean">Euclidean</option><option value="manhattan">Manhattan</option></select></label>
+<label>Neighbors<select id="k"><option>3</option><option selected>5</option><option>10</option></select></label>
+<button id="compare">Compare speeds</button></div>
+<div id="benchmark" hidden></div></div>
+<div class="grid">
+<div class="visual">
+<div class="map"><div class="row"><h2>Vector map</h2><small class="end">PCA · 2D projection</small></div>
+<canvas id="plot" role="img" aria-label="Category clusters with matching vectors circled"></canvas>
+<div class="legend" id="legend"></div></div>
+<div class="card"><details><summary>Add a demo vector</summary><form id="add"><label>Description<input id="description" maxlength="200" required></label><label>Category<select id="cat"></select></label><button>Add vector</button></form></details></div>
+</div>
+<div><div class="card"><div class="row"><h2>Nearest neighbors</h2><span id="latency" class="pill end"></span></div><small>Smaller distances mean closer matches.</small><div id="hits" aria-live="polite"></div></div>
+<div class="card"><details><summary>Index details</summary><p id="layers"></p><small>HNSW graph layers · nodes and directed connections</small><p>Query dimensions</p><div id="dimensions"></div></details></div></div>
+</div></section>
+<section id="docs" hidden><h1>Document chat</h1><p class="sub" id="privacy"></p>
+<div class="grid"><div class="card"><h2>Ask your documents</h2><p class="sub" id="model"></p>
+<form id="ask"><label>Question<input id="question" maxlength="500" required placeholder="What is the main finding?"></label>
+<div class="row"><button class="primary">Ask AI</button><button value="search">Find passages</button></div></form>
+<div id="answers" aria-live="polite"></div></div>
+<div class="card"><h2>Add a document</h2><form id="upload"><label>Open a text or Markdown file<input id="file" type="file" accept=".txt,.md,text/plain"></label><label>Title<input id="title" maxlength="120" required></label><label>Text · up to 12,000 characters<textarea rows="6" maxlength="12000" required id="body"></textarea></label>
+<button class="primary">Index document</button></form><div id="passages"></div></div></div></section>
+</main>
+<dialog id="login"><div class="row"><h2>Save your workspace</h2><button id="close" class="end">Close</button></div>
+<p class="sub">Sign in to restore saved work from Supabase. If your account already has documents, you can choose whether to replace this guest session.</p>
+<form id="auth"><label>Email<input type="email" required id="email" autocomplete="email"></label><label>Password<input type="password" minlength="8" required id="password" autocomplete="current-password"></label>
+<div class="row"><button class="primary">Sign in</button><button value="register">Register</button></div><p id="authMsg" role="status"></p></form></dialog>
+<div id="notice" role="status"></div>
+<script>
+const KW = {
+  cs:     ['algorithm','data','tree','graph','array','linked','hash','stack','queue','sort','binary','dynamic','programming','recursion','complexity','pointer','node','search','insert','bfs','dfs','heap','trie'],
+  math:   ['calculus','matrix','probability','theorem','integral','derivative','linear','algebra','equation','function','prime','modular','combinatorics','permutation','eigenvalue','statistics','proof'],
+  food:   ['food','pizza','sushi','ramen','pasta','recipe','cook','eat','restaurant','dish','ingredient','flavor','spice','noodle','bread','croissant','taco','fish','rice','soup'],
+  sports: ['sport','basketball','football','tennis','chess','swim','game','play','score','team','athlete','competition','match','tournament','olympic','dribble','tackle','serve']
+};
+
+function textToEmbedding(text) {
+  const t = text.toLowerCase(), ws = t.split(/\s+/).filter(Boolean);
+  const s = {cs:0,math:0,food:0,sports:0};
+  for (const w of ws)
+    for (const [cat, kws] of Object.entries(KW))
+      for (const kw of kws) if (w.includes(kw)||kw.startsWith(w)) { s[cat]+=0.35; break; }
+  const mx = Math.max(...Object.values(s), 0.01);
+  const n = v => Math.min(v/mx*0.88, 0.94);
+  const jitter = () => (0)*.04;
+  const emb = new Array(16).fill(0.08);
+  const fill = (i,score) => {
+    if (score<.01) return;
+    const b = n(score);
+    emb[i]=Math.max(.05,b+jitter()); emb[i+1]=Math.max(.05,b+jitter());
+    emb[i+2]=Math.max(.05,b*.92+jitter()); emb[i+3]=Math.max(.05,b*.87+jitter());
+  };
+  fill(0,s.cs); fill(4,s.math); fill(8,s.food); fill(12,s.sports);
+  return emb;
+}
+
+function pca2D(embs) {
+  const n = embs.length, d = embs[0].length;
+  if (n < 2) return embs.map(() => [0,0]);
+  const mean = new Array(d).fill(0);
+  for (const e of embs) for (let i=0;i<d;i++) mean[i]+=e[i]/n;
+  const X = embs.map(e => e.map((v,i)=>v-mean[i]));
+  function powerIter(X,excl) {
+    let v = new Array(d).fill(0).map((_,i)=>Math.sin((i+1)*(excl?3:1)));
+    if (excl) { let dot=v.reduce((s,vi,i)=>s+vi*excl[i],0); v=v.map((vi,i)=>vi-dot*excl[i]); }
+    let nrm = Math.sqrt(v.reduce((s,vi)=>s+vi*vi,0));
+    v = v.map(vi=>vi/nrm);
+    for (let it=0;it<200;it++) {
+      const Xv=X.map(xi=>xi.reduce((s,xij,j)=>s+xij*v[j],0));
+      const nv=new Array(d).fill(0);
+      for (let k=0;k<n;k++) for (let j=0;j<d;j++) nv[j]+=X[k][j]*Xv[k];
+      if (excl) { let dot=nv.reduce((s,vi,i)=>s+vi*excl[i],0); for (let i=0;i<d;i++) nv[i]-=dot*excl[i]; }
+      nrm=Math.sqrt(nv.reduce((s,vi)=>s+vi*vi,0));
+      if (nrm<1e-10) break;
+      const prev=v.slice(); v=nv.map(vi=>vi/nrm);
+      if (v.reduce((s,vi,i)=>s+(vi-prev[i])**2,0)<1e-12) break;
+    }
+    return v;
+  }
+  const pc1=powerIter(X,null), pc2=powerIter(X,pc1);
+  return X.map(x=>[x.reduce((s,v,i)=>s+v*pc1[i],0),x.reduce((s,v,i)=>s+v*pc2[i],0)]);
+}
+
+
+const $=id=>document.getElementById(id)
+const names={cs:'Computing',math:'Math',food:'Food',sports:'Sports'}
+const colors={cs:'#78beff',math:'#c6a1ff',food:'#ffb876',sports:'#70e4bb'}
+const el=(tag,text,cls='')=>{const e=document.createElement(tag);e.textContent=text;e.className=cls;return e}
+let timer,items=[],matches=[],conf,sid=crypto.randomUUID(),user=null,version=null,historyList=[],chunks=[],busy=false
+function notify(text){clearTimeout(timer);$('notice').textContent=text;timer=setTimeout(()=>$('notice').textContent='',6000)}
+async function task(fn){
+ if(busy)return
+ busy=true
+ try{await fn()}catch(e){notify(e.message);$('authMsg').textContent=e.message}
+ finally{busy=false}
+}
+function form(id,fn){$(id).onsubmit=e=>{e.preventDefault();let b=e.submitter;task(async()=>{const old=b.textContent;b.disabled=true;b.textContent='Working…';try{await fn(b.value)}finally{b.disabled=false;b.textContent=old}})}}
+async function request(url,options){
+ const r=await fetch(url,options),d=await r.json()
+ if(!r.ok)throw Error(d.msg||d.message||d.error_description||d.error||'Request failed')
+ return d
+}
+function api(path,data,method=data?'POST':'GET'){
+ return request(path,{method,headers:{'X-Session':sid,'Content-Type':'application/json'},body:JSON.stringify(data)})
+}
+function tab(doc){$('lab').hidden=doc;$('docs').hidden=!doc;$('labTab').classList.toggle('active',!doc);$('docTab').classList.toggle('active',doc);if(!doc)draw()}
+$('labTab').onclick=()=>tab(false);$('docTab').onclick=()=>tab(true)
+for(const [id,name] of Object.entries(names)){
+ const row=el('span',name),dot=el('i','');dot.style.background=colors[id];row.prepend(dot);$('legend').append(row);$('cat').add(new Option(name,id))
+}
+let coords=[]
+function draw(hover){
+ const c=$('plot'),w=c.clientWidth,h=c.clientHeight,d=devicePixelRatio
+ if(!w)return
+ c.width=w*d;c.height=h*d
+ const g=c.getContext('2d');g.scale(d,d)
+ g.fillStyle='#2c4356'
+ for(let i=10;i<w;i+=20)for(let j=12;j<h;j+=20)g.fillRect(i,j,1.5,1.5)
+ if(!items.length)return
+ const axis=(a,size)=>{let v=coords.map(p=>p[a]),lo=Math.min(...v),span=Math.max(...v)-lo;return n=>size*(.16+.68*(span?(n-lo)/span:.5))}
+ const x=axis(0,w),y=axis(1,h)
+ const points=items.map((p,i)=>({...p,x:x(coords[i][0]),y:y(coords[i][1])}))
+ function circle(p,r){g.beginPath();g.arc(p.x,p.y,r,0,Math.PI*2)}
+ for(const [cat,name] of Object.entries(names)){
+  let list=points.filter(p=>p.category===cat);if(!list.length)continue
+  const avg=k=>list.reduce((s,p)=>s+p[k],0)/list.length
+  let cx=avg('x'),cy=avg('y'),color=colors[cat]
+  const grad=g.createRadialGradient(cx,cy,0,cx,cy,100);grad.addColorStop(0,color+'35');grad.addColorStop(1,color+'00')
+  g.fillStyle=grad;g.fillRect(cx-100,cy-100,200,200)
+  g.fillStyle=color;g.font='600 12px system-ui';g.textAlign='center';g.fillText(name,Math.max(40,Math.min(w-40,cx)),cy<h/2?Math.max(15,Math.min(...list.map(p=>p.y))-24):Math.min(h-5,Math.max(...list.map(p=>p.y))+34))
+ }
+ for(const p of points){
+  let hit=matches.find(m=>m.id===p.id);g.fillStyle=colors[p.category]||'white'
+  if(hit){circle(p,11);g.strokeStyle='white';g.lineWidth=1.3;g.stroke()}
+  circle(p,hover===p.id?10:6);g.fill();g.strokeStyle='#102236';g.stroke()
+ }
+ c.onmousemove=e=>{const p=points.find(p=>Math.hypot(p.x-e.offsetX,p.y-e.offsetY)<11);c.title=p?.metadata||''}
+}
+new ResizeObserver(()=>draw()).observe($('plot'))
+function settings(){
+ const vector=textToEmbedding($('query').value.trim())
+ $('dimensions').replaceChildren(...vector.map((v,i)=>{let b=el('span','');b.style.cssText='display:inline-block;width:5%;margin-right:1%;background:#5264e3;height:'+v*55+'px';b.title=(i+1)+' · '+v.toFixed(3);return b}))
+ return new URLSearchParams({algo:$('algo').value,metric:$('metric').value,k:$('k').value,v:vector.join(',')})
+}
+async function search(){
+ const d=await api('/search?'+settings());matches=d.results
+ $('latency').textContent=d.latencyUs+' μs';$('hits').replaceChildren();$('benchmark').hidden=true
+ if(!matches.length)$('hits').textContent='Add a demo vector to begin.'
+ matches.forEach((m,i)=>{
+ const row=el('div','','result'),copy=el('div',''),del=el('button','×','remove')
+ del.title='Delete '+m.metadata;del.setAttribute('aria-label',del.title)
+ del.onclick=()=>task(async()=>{await api('/delete/'+m.id,undefined,'DELETE');await reload()})
+ copy.append(el('strong',m.metadata),el('small',(names[m.category]||m.category)+' · '+m.distance.toFixed(5)))
+ row.append(el('span',String(i+1).padStart(2,'0'),'num'),copy,del);row.onmouseenter=()=>draw(m.id);row.onmouseleave=()=>draw()
+ $('hits').append(row)
+ });draw()
+}
+async function reload(){
+ items=await api('/items');coords=items.length?pca2D(items.map(i=>i.embedding)):[]
+ $('count').textContent=items.length+' vectors · 16 dimensions'
+ let d=await api('/hnsw-info')
+ $('layers').textContent=d.nodesPerLayer.map((n,i)=>'L'+i+' · '+n+' nodes / '+d.edgesPerLayer[i]+' links').join('   ')
+ await search()
+}
+form('search',search)
+for(const i of ['metric','k','algo'])$(i).onchange=()=>task(search)
+form('add',async()=>{let metadata=$('description').value,category=$('cat').value;await api('/insert',{metadata,category,embedding:textToEmbedding(metadata+' '+names[category])});await reload();$('description').value='';notify('Vector added')})
+$('compare').onclick=()=>task(async()=>{
+ await search()
+ let d=await api('/benchmark?'+settings()),b=$('benchmark');b.hidden=false;b.replaceChildren()
+ for(const [label,t] of [['HNSW',d.hnswUs],['KD-tree',d.kdtreeUs],['Brute force',d.bruteforceUs]]){
+ let m=el('meter','');m.max=Math.max(1,d.hnswUs,d.kdtreeUs,d.bruteforceUs);m.value=t;b.append(el('small',label+' · '+t+' μs'),m)
+ }
+})
+function cloud(path,method='GET',body){
+ const headers={apikey:conf.key,'Content-Type':'application/json',Prefer:'return=representation'}
+ if(user)headers.Authorization='Bearer '+user.access_token
+ return request(conf.url+path,{method,headers,body:JSON.stringify(body)})
+}
+async function save(){
+ if(!user)return
+ const data={content:{chunks:chunks.map(({title,preview})=>({title,text:preview})),history:historyList,model:conf.embedModel,dims:(await api('/status')).docDims},version:crypto.randomUUID()}
+ const r=await cloud('/rest/v1/workspaces'+(version?'?version=eq.'+version:''),version?'PATCH':'POST',data)
+ if(!r.length)throw Error('Another tab changed this workspace. Changes here are unsaved.')
+ version=r[0].version
+}
+function renderDocs(){
+ $('privacy').textContent='Text is processed on the VectorDB Render server. '+(user?'Signed in · Documents and chat sync to Supabase.':'Guest · Temporary until reload, restart or 30 minutes idle. Sign in to save.')
+ $('model').textContent=conf.genModel+' · Answers quote the closest matching passage.'
+ $('passages').replaceChildren();$('answers').replaceChildren()
+ for(const c of chunks){
+  let entry=el('details',''),del=el('button','Delete passage')
+  del.onclick=()=>task(async()=>{await api('/doc/delete/'+c.id,undefined,'DELETE');chunks=chunks.filter(x=>x.id!==c.id);historyList=[];renderDocs();await save()})
+  entry.append(el('summary',c.title+' · '+c.words+' words'),el('p',c.preview),del,el('small',' Deleting clears chat history.'));$('passages').append(entry)
+ }
+ for(const a of historyList){
+  let row=el('article','');row.append(el('strong',a.question),el('p',a.answer||'Closest passages'))
+  a.contexts.forEach((c,i)=>{let s=el('details','');s.append(el('summary','['+(i+1)+'] '+c.title),el('p',c.text));row.append(s)})
+  $('answers').append(row)
+ }
+}
+$('file').onchange=()=>task(async()=>{let f=$('file').files[0];if(!f)return;if(f.size>48000)throw Error('File too large');$('title').value=f.name;$('body').value=await f.text()})
+form('upload',async()=>{await api('/doc/insert',{title:$('title').value,text:$('body').value});chunks=await api('/doc/list');$('upload').reset();renderDocs();await save();notify('Document indexed')})
+form('ask',async mode=>{
+ let question=$('question').value,d=await api('/doc/'+(mode||'ask'),{question})
+ historyList=[{question,...d},...historyList].slice(0,15);renderDocs();await save()
+})
+$('account').onclick=()=>task(async()=>{
+ if(!user){$('login').showModal();return}
+ try{await api('/reset',{})}finally{location.reload()}
+})
+$('close').onclick=()=>$('login').close()
+form('auth',async mode=>{
+ if(!conf.url)throw Error('Accounts are unavailable on this server')
+ const register=mode==='register'
+ const session=await cloud('/auth/v1/'+(register?'signup':'token?grant_type=password'),'POST',{email:$('email').value,password:$('password').value})
+ if(!session.access_token){$('authMsg').textContent='Check your email to confirm, then return here to sign in.';return}
+ user=session
+ let old=sid
+ try{
+ const [row]=await cloud('/rest/v1/workspaces?select=content,version')
+ if(row){
+ if(chunks.length&&!confirm('Replace these temporary passages with your saved workspace?')){user=null;return}
+ sid=crypto.randomUUID()
+ for(const part of row.content.chunks)await api('/doc/insert',part)
+ const restored=await api('/doc/list')
+ chunks=restored;version=row.version;historyList=row.content.history
+ }else await save()
+ }catch(e){user=null;sid=old;throw e}
+ $('auth').reset();$('login').close();$('account').textContent='Sign out';renderDocs();tab(true)
+})
+task(async()=>{conf=await api('/status');renderDocs();await reload()})
+</script></body></html>
