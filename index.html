@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VectorDB · Search lab</title>
+<title>VectorDB · Studio</title>
 <style>
 *{box-sizing:border-box}
 :root{--ink:#16283a;--dim:#52667a;--line:#dce3ea;--blue:#344cdc;--mint:#81f1c8}
@@ -59,43 +59,86 @@ dialog::backdrop{background:#0c223a80}
 #passages{max-height:440px;overflow:auto}
 #passages details{border-top:1px solid var(--line);padding-top:12px}
 @media(max-width:850px){.grid{grid-template-columns:1fr}.visual{order:2}.filters{grid-template-columns:1fr 1fr;gap:10px}.card,.map{padding:16px}main{margin-top:23px}nav{order:3;width:100%}header{gap:12px}nav button{flex:1;padding:9px 4px}.legend{gap:10px}.search button{padding:13px 15px}}
-</style></head>
+</style><link rel="stylesheet" href="/studio.css"></head>
 <body>
 <header><div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#344cdc"/><path d="M8 10L17 26L28 9M17 26L17 13" stroke="white" stroke-width="2.5" fill="none"/><g fill="#81f1c8"><circle cx="8" cy="10" r="3"/><circle cx="17" cy="26" r="3"/><circle cx="28" cy="9" r="3"/></g><circle cx="17" cy="13" r="3" fill="white"/></svg>VectorDB</div>
-<nav><button id="labTab" class="active">Search lab</button><button id="docTab">Document chat</button></nav>
-<button class="end" id="account">Sign in</button></header>
+<nav aria-label="Workspace"><button id="labTab" class="active">Search lab</button><button id="datasetTab">Datasets</button><button id="docTab">Study assistant</button><button id="bankTab">Question bank</button><button id="notesTab">Notebook</button></nav>
+<div class="end row"><span id="identity">Guest</span><button id="account">Sign in</button></div></header>
 <main>
 <section id="lab">
-<div class="row"><h1>Explore vector space</h1><span class="pill end" id="count"></span></div>
-<p class="sub">Try a keyword or choose one of 10 categories below the map.</p>
+<div class="row"><h1>Vector search</h1><span class="pill end" id="count"></span></div>
+<p class="sub">Find similar vectors, compare algorithms or inspect a point on the map.</p>
 <div class="card">
 <form id="search"><div class="row search"><input aria-label="Search demo vectors" id="query" required value="sushi" placeholder="Try guitar, astronomy or sushi"><button class="primary">Search ↗</button></div></form>
 <div class="filters">
 <label>Algorithm<select id="algo"><option value="hnsw">HNSW</option><option value="kdtree">KD-tree</option><option value="bruteforce">Brute force</option></select></label>
 <label>Distance<select id="metric"><option value="cosine">Cosine</option><option value="euclidean">Euclidean</option><option value="manhattan">Manhattan</option></select></label>
 <label>Neighbors<select id="k"><option>3</option><option selected>5</option><option>10</option></select></label>
-<button id="compare">Compare speeds</button></div>
-<div id="benchmark" hidden></div></div>
+<button id="compare">Benchmark</button></div>
+<div id="benchmark" aria-live="polite" hidden></div></div>
+<section class="card" aria-labelledby="outputHeading">
+<h2 id="outputHeading">Output</h2>
+<output id="searchOutput" aria-live="polite" style="display:block;margin-top:6px">Waiting for search results…</output>
+</section>
 <div class="grid">
 <div class="visual">
 <div class="map"><div class="row"><h2>Vector map</h2><small class="end">PCA · 2D projection</small></div>
 <canvas id="plot" role="img" aria-label="Category clusters with matching vectors circled"></canvas>
-<div class="legend" id="legend"></div></div>
+<div id="point" aria-live="polite" hidden></div><div class="legend" id="legend"></div></div>
 <div class="card"><details><summary>Add a demo vector</summary><form id="add"><label>Description<input id="description" maxlength="200" required></label><label>Category<select id="cat"></select></label><button>Add vector</button></form></details></div>
 </div>
 <div><div class="card"><div class="row"><h2>Nearest neighbors</h2><span id="latency" class="pill end"></span></div><small>Smaller distances mean closer matches.</small><div id="hits" aria-live="polite"></div></div>
 <div class="card"><details><summary>Index details</summary><p id="layers"></p><small>HNSW graph layers · nodes and directed connections</small><p>Query dimensions</p><div id="dimensions"></div></details></div></div>
 </div></section>
-<section id="docs" hidden><h1>Document chat</h1><p class="sub" id="privacy"></p>
+<section id="dataset" hidden>
+<div class="row"><h1>Datasets</h1><button class="end" id="exportData">Export JSON</button><button id="importData" class="primary">Import dataset</button><input id="datasetFile" type="file" accept=".json" hidden></div>
+<p class="sub">Session only · Export before refreshing. Imports replace the current vectors after validation.</p>
+<div id="metrics" class="metrics"></div>
+<div class="grid"><div class="card"><div class="row"><h2>Vector explorer</h2><span id="visibleRows" class="pill end"></span></div>
+<div class="row tools"><input id="filter" type="search" aria-label="Filter by description" placeholder="Find a vector…"><select id="group" aria-label="Filter by category"><option value="">All categories</option></select></div>
+<div id="records"></div></div>
+<div><div class="card"><h2>Category distribution</h2><div id="distribution"></div></div>
+<div class="card"><h2>Dataset tools</h2><p class="sub">Import 1–100 records as a JSON array. Each record needs metadata, a category code and 16 numeric embedding values.</p><div class="row"><button id="sample">Sample file</button><button id="seed">Restore demo</button></div></div></div></div></section>
+<section id="docs" hidden><h1>Study assistant</h1><p class="sub" id="privacy"></p>
 <div class="grid"><div class="card"><h2>Ask your documents</h2><p class="sub" id="model"></p>
-<form id="ask"><label>Question<input id="question" maxlength="500" required placeholder="What is the main finding?"></label>
+<form id="ask"><label>Search within<select id="source"><option value="">All passages</option></select></label><label>Question<input id="question" maxlength="500" required placeholder="What is the main finding?"></label>
 <div class="row"><button class="primary">Ask AI</button><button value="search">Find passages</button></div></form>
 <div id="answers" aria-live="polite"></div></div>
-<div class="card"><h2>Add a document</h2><form id="upload"><label>Open a text or Markdown file<input id="file" type="file" accept=".txt,.md,text/plain"></label><label>Title<input id="title" maxlength="120" required></label><label>Text · up to 12,000 characters<textarea rows="6" maxlength="12000" required id="body"></textarea></label>
-<button class="primary">Index document</button></form><div id="passages"></div></div></div></section>
+<div class="card"><h2>Add a document</h2><form id="upload"><label>PDF, text or Markdown · up to 8 MB<input id="file" type="file" accept=".txt,.md,.pdf,text/plain,application/pdf"></label><p id="fileInfo" role="status"></p><label>Title<input id="title" maxlength="105" required></label><label>Text · up to 12,000 characters<textarea rows="6" maxlength="12000" required id="body"></textarea></label>
+<div class="row"><button class="primary">Index document</button><button type="button" id="fromStudy">Make questions</button></div></form><p id="capacity" class="sub"></p><div id="passages"></div></div></div></section>
+<section id="bank" hidden>
+<h1>Question bank</h1>
+<p class="sub">Turn a PDF into practice questions. Check your answers against the original pages.</p>
+<div class="bankGrid">
+<div class="card bankTools"><h2>Build a set</h2>
+<form id="bankForm">
+<label>Source<select id="bankSource"><option value="">Upload a PDF</option></select></label>
+<label id="pdfLabel">Text-based PDF · up to 8 MB<input type="file" accept=".pdf,application/pdf" id="bankFile"></label>
+<label>Question type<select id="bankType"><option value="mixed">Mixed practice</option><option value="choice">Multiple choice</option><option value="blank">Fill in the blank</option><option value="short">Short answer</option></select></label>
+<label>Maximum questions<select id="bankCount"><option>5</option><option selected>10</option><option>15</option><option>20</option><option>30</option></select></label>
+<button class="primary">Generate questions</button>
+<p id="bankInfo" role="status"></p></form>
+<small>Questions are built in your browser from the source text. Export the set before reloading. Scans need OCR first.</small></div>
+<div class="card" id="practice">
+<div class="row"><h2 id="setName">Practice set</h2><span id="bankScore" class="pill end">0 questions</span></div>
+<div id="bankControls" class="row" hidden><button id="retry">Try again</button><button id="bankExport">Export Markdown</button><button id="bankPrint">Print / Save PDF</button></div>
+<div id="questionList"><p class="sub">Upload a PDF or select an indexed document to get started.</p></div>
+<div class="row" id="gradeTools" hidden><button id="grade" class="primary">Check answers</button><span role="status" id="gradeText"></span></div>
+<div id="answerKey" hidden></div></div>
+</div></section>
+<section id="notes" hidden>
+<div class="row"><h1>Notebook</h1><button class="end" id="exportNotes">Export Markdown</button></div>
+<p id="noteStatus" class="sub"></p>
+<div class="grid"><div class="card"><h2>Study notes</h2>
+<form id="newNote"><label>Topic or question<input required maxlength="180" id="topic" placeholder="What does recall measure?"></label>
+<label>Note or answer<textarea id="noteText" rows="4" maxlength="2000" required></textarea></label>
+<button class="primary">Save note</button></form><div id="noteList"></div></div>
+<div class="card"><div class="row"><h2>Review cards</h2><span class="pill end" id="progress"></span></div><div id="review"></div></div></div></section>
 </main>
 <dialog id="login"><div class="row"><h2>Save your workspace</h2><button id="close" class="end">Close</button></div>
-<p class="sub">Sign in to restore saved work from Supabase. If your account already has documents, you can choose whether to replace this guest session.</p>
+<p class="sub">Keep your notes, documents and study history across devices.</p>
+<button id="google" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.94a5.08 5.08 0 0 1-2.2 3.33v2.77h3.56c2.08-1.92 3.3-4.74 3.3-8.11Z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.65l-3.56-2.77c-.99.66-2.25 1.05-3.72 1.05-2.86 0-5.29-1.93-6.16-4.53H2.16v2.85A11 11 0 0 0 12 23Z"/><path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.05H2.16a11 11 0 0 0 0 9.9Z"/><path fill="#EA4335" d="M12 5.37c1.62 0 3.07.56 4.21 1.65l3.16-3.16A10.65 10.65 0 0 0 12 1a11 11 0 0 0-9.84 6.05L5.84 9.9C6.71 7.3 9.14 5.37 12 5.37Z"/></svg>Continue with Google</button>
+<small id="googleState"></small><div class="separator">or use email</div>
 <form id="auth"><label>Email<input type="email" required id="email" autocomplete="email"></label><label>Password<input type="password" minlength="8" required id="password" autocomplete="current-password"></label>
 <div class="row"><button class="primary">Sign in</button><button value="register">Register</button></div><p id="authMsg" role="status"></p></form></dialog>
 <div id="notice" role="status"></div>
@@ -107,7 +150,8 @@ const KW = {
   sports: ['sport','basketball','football','tennis','chess','swim','game','play','score','team','athlete','competition','match','tournament','olympic','dribble','tackle','serve']
 };
 
-const blocks={cs:[0],math:[1],food:[2],sports:[3],music:[0,1],science:[0,2],travel:[0,3],nature:[1,2],art:[1,3],history:[2,3]}
+const blocks={cs:[0],math:[1],food:[2],sports:[3],music:[0,1],science:[0,2],travel:[0,3],nature:[1,2],art:[1,3],history:[2,3],person:[0,1,2,3]}
+KW.person='person people biography scientist inventor leader mathematician einstein curie kalam lovelace johnson apj'.split(' ')
 KW.music='song melody instrument concert singing rhythm band'.split(' ')
 KW.science='space galaxy planet star atom molecule experiment laboratory'.split(' ')
 KW.travel='trip flight tourism vacation holiday hotel journey beach'.split(' ')
@@ -165,8 +209,8 @@ function pca2D(embs) {
 
 
 const $=id=>document.getElementById(id)
-const names={cs:'Computing',math:'Math',food:'Food',sports:'Sports',music:"Music",science:"Science",travel:"Travel",nature:"Nature",art:"Art",history:"History"}
-const colors={cs:'#78beff',math:'#c6a1ff',food:'#ffb876',sports:'#70e4bb',music:"#ff95c4",science:"#f2e182",travel:"#6de4f7",nature:"#ace475",art:"#ff8378",history:"#e8c6a1"}
+const names={cs:'Computing',math:'Math',food:'Food',sports:'Sports',music:"Music",science:"Science",travel:"Travel",nature:"Nature",art:"Art",history:"History",person:"Person"}
+const colors={cs:'#78beff',math:'#c6a1ff',food:'#ffb876',sports:'#70e4bb',music:"#ff95c4",science:"#f2e182",travel:"#6de4f7",nature:"#ace475",art:"#ff8378",history:"#e8c6a1",person:"#fff5fd"}
 const el=(tag,text,cls='')=>{const e=document.createElement(tag);e.textContent=text;e.className=cls;return e}
 let timer,items=[],matches=[],conf,sid=crypto.randomUUID(),user=null,version=null,historyList=[],chunks=[],busy=false
 function notify(text){clearTimeout(timer);$('notice').textContent=text;timer=setTimeout(()=>$('notice').textContent='',6000)}
@@ -185,8 +229,6 @@ async function request(url,options){
 function api(path,data,method=data?'POST':'GET'){
  return request(path,{method,headers:{'X-Session':sid,'Content-Type':'application/json'},body:JSON.stringify(data)})
 }
-function tab(doc){$('lab').hidden=doc;$('docs').hidden=!doc;$('labTab').classList.toggle('active',!doc);$('docTab').classList.toggle('active',doc);if(!doc)draw()}
-$('labTab').onclick=()=>tab(false);$('docTab').onclick=()=>tab(true)
 for(const [id,name] of Object.entries(names)){
  const row=el('button',name),dot=el('i','');dot.style.background=colors[id];row.prepend(dot)
  row.onclick=()=>task(async()=>{$('query').value=name;await search();$('hits').scrollIntoView({block:'nearest'})})
@@ -221,16 +263,138 @@ function draw(hover){
   if(hit){circle(p,11);g.strokeStyle='white';g.lineWidth=1.3;g.stroke()}
   circle(p,hover===p.id?10:6);g.fill();g.strokeStyle='#102236';g.stroke()
  }
+ c.onclick=e=>{const p=points.find(p=>Math.hypot(p.x-e.offsetX,p.y-e.offsetY)<11);if(p)inspectVector(p)}
  c.onmousemove=e=>{const p=points.find(p=>Math.hypot(p.x-e.offsetX,p.y-e.offsetY)<11);c.title=p?.metadata||''}
 }
 new ResizeObserver(()=>draw()).observe($('plot'))
+let inspected=null
+$('query').oninput=()=>{inspected=null}
 function settings(){
- const vector=textToEmbedding($('query').value.trim())
- $('dimensions').replaceChildren(...vector.map((v,i)=>{let b=el('span','');b.style.cssText='display:inline-block;width:5%;margin-right:1%;background:#5264e3;height:'+v*55+'px';b.title=(i+1)+' · '+v.toFixed(3);return b}))
+ const vector=inspected?.label===$('query').value?inspected.vector:textToEmbedding($('query').value.trim())
+ const scale=Math.max(1,...vector.map(Math.abs))
+ $('dimensions').replaceChildren(...vector.map((v,i)=>{let b=el('span','');b.style.cssText='display:inline-block;width:5%;margin-right:1%;background:#5264e3;height:'+Math.abs(v)*55/scale+'px';b.title=(i+1)+' · '+v.toFixed(3);return b}))
  return new URLSearchParams({algo:$('algo').value,metric:$('metric').value,k:$('k').value,v:vector.join(',')})
 }
-async function search(){
- const d=await api('/search?'+settings());matches=d.results
+// Key explanations by the full demo record so edits never inherit an unrelated answer.
+const topicReplies=new Map([
+  ["Linked List: nodes connected by pointers", "Think of a linked list as a chain of clues. Each node holds a value and tells you where to find the next one."],
+  ["Binary Search Tree: O(log n) search and insert", "A binary search tree lets you go left for smaller values and right for larger ones. In a balanced tree, each step roughly halves the remaining search."],
+  ["Dynamic Programming: memoization overlapping subproblems", "Dynamic programming saves answers to smaller problems so you can reuse them. For instance, you can build a Fibonacci sequence by keeping just the last two values."],
+  ["Graph BFS and DFS: breadth and depth first traversal", "BFS visits nearby nodes first, like ripples spreading across water. DFS follows one path as far as it can before backtracking."],
+  ["Hash Table: O(1) lookup with collision chaining", "A hash table uses a key to work out where a value belongs. Think of finding a phone number by name without scanning every contact."],
+  ["Calculus: derivatives integrals and limits", "Calculus helps you understand change. A derivative tells you how fast a car is moving at a particular moment, while integrating its speed tells you how far it traveled."],
+  ["Linear Algebra: matrices eigenvalues eigenvectors", "Linear algebra gives you tools for working with vectors and matrices. Rotating an image is one example of applying the same transformation to many points."],
+  ["Probability: distributions random variables Bayes theorem", "Probability describes how likely something is. A fair coin gives you a one-in-two chance of heads on each toss, even after several tails in a row."],
+  ["Number Theory: primes modular arithmetic RSA cryptography", "Number theory explores patterns in whole numbers. For example, you can break 30 down into the prime factors 2, 3 and 5."],
+  ["Combinatorics: permutations combinations generating functions", "Combinatorics helps you count possibilities. Choosing three teammates is a combination, while deciding their running order is a permutation."],
+  ["Neapolitan Pizza: wood-fired dough San Marzano tomatoes", "Neapolitan pizza has a soft center and a puffy, lightly charred rim. A very hot oven cooks the dough quickly, leaving it tender inside."],
+  ["Sushi: vinegared rice raw fish and nori rolls", "The key to sushi is the rice, which gets its tang from vinegar. Raw fish is just one option. A cucumber roll counts as sushi too."],
+  ["Ramen: noodle soup with chashu pork and soft-boiled eggs", "Ramen is a Japanese noodle dish that gets much of its character from the broth. A soft egg or slices of roast pork add different textures to each bite."],
+  ["Tacos: corn tortillas with carnitas salsa and cilantro", "A taco wraps a filling in a tortilla. Try pairing slow-cooked pork with fresh salsa and a squeeze of lime to balance the richness."],
+  ["Croissant: laminated pastry with buttery flaky layers", "A croissant gets its flaky texture from folding butter into dough again and again. In the oven, steam pushes those thin layers apart."],
+  ["Basketball: fast-paced shooting dribbling slam dunks", "In basketball, two teams try to score by putting the ball through a hoop. Players pass or dribble to create an open shot."],
+  ["Football: tackles touchdowns field goals and strategy", "This entry covers American football. Teams advance the ball by running or passing, aiming to reach the end zone for a touchdown."],
+  ["Tennis: racket volleys groundstrokes and Wimbledon serves", "In tennis, you try to place the ball where your opponent can’t return it. Hitting it before it bounces is called a volley."],
+  ["Chess: openings endgames tactics strategic board game", "In chess, your goal is to trap the opposing king in checkmate. A useful habit is to ask what your opponent is threatening before each move."],
+  ["Swimming: butterfly freestyle backstroke Olympic competition", "Swimming strokes differ in how you coordinate your arms and legs. In backstroke you face upward, while butterfly uses both arms together with a dolphin kick."],
+  ["Guitar: acoustic chords and fingerpicking", "A guitar makes sound when its strings vibrate. You can strum several strings for a chord or pick individual notes to bring out a melody."],
+  ["Piano: keys, scales and harmonies", "On an acoustic piano, pressing a key makes a small hammer strike strings. You can play a melody with one hand and support it with chords in the other."],
+  ["Jazz: improvised solos over swing rhythms", "In jazz, musicians often improvise over a shared tune. Listen for how a soloist changes the melody while the band keeps the rhythm going."],
+  ["Drums: percussion patterns and steady beats", "Drums give a song its pulse. A drummer might keep time on the hi-hat and add accents with the kick and snare."],
+  ["Violin: bowed strings in an orchestra", "A violinist usually draws a bow across the strings to make them vibrate. Moving a finger along a string changes the pitch."],
+  ["Astronomy: stars, planets and distant galaxies", "Astronomy explores what lies beyond Earth. A star’s light can tell us how hot it is and which elements it contains."],
+  ["Physics: gravity, motion and forces", "Physics helps explain why things move the way they do. Toss a ball upward and gravity slows its climb, then pulls it back down."],
+  ["Chemistry: atoms, molecules and reactions", "Chemistry looks at how substances change when atoms rearrange. The reddish coating that forms on iron as it rusts is one everyday example."],
+  ["Biology: cells, DNA and genetics", "Biology explores how living things work. One example is how cells use instructions stored in DNA to make proteins."],
+  ["Geology: rocks, minerals and tectonic plates", "Geology helps us read Earth’s history in its rocks. A layer of seashell fossils high in the mountains can tell us the rock once formed underwater."],
+  ["Tokyo: rail journeys through Japan", "Tokyo’s trains make it easy to explore several neighborhoods in one day. Try starting in Asakusa and heading to Shibuya for a different view of the city."],
+  ["Paris: walking tours along the Seine", "A walk along the Seine is a good way to explore Paris. Follow the river from Notre-Dame toward the Louvre to see two landmarks on one route."],
+  ["Safari: wildlife tours in Kenya", "A safari lets you watch wildlife in its natural habitat. In Kenya, a guide might help you spot animals by looking for tracks near a watering hole."],
+  ["Bali: beaches and temples in Indonesia", "Bali is an Indonesian island where you can combine a beach trip with visits to temples and inland rice terraces."],
+  ["Himalayas: trekking in Nepal", "The Himalayas stretch across several countries. Trekking in Nepal offers a way to see the mountains up close while passing through villages along the trail."],
+  ["Forest: trees and woodland habitats", "A forest supports several layers of life. Birds may nest high in the canopy while fungi break down fallen leaves on the ground."],
+  ["Ocean: coral reefs and marine life", "The ocean contains habitats ranging from sunlit reefs to dark, deep waters. On a reef, coral provides shelter for fish and smaller creatures."],
+  ["Desert: sand dunes and cactus adaptations", "Deserts get very little precipitation. Some desert plants, like cacti, store water in thick stems to survive long dry spells."],
+  ["Waterfall: rivers flowing over cliffs", "A waterfall forms where a stream drops sharply to a lower level. This can happen when softer rock wears away beneath a harder ledge."],
+  ["Butterfly: pollination in wildflower meadows", "Butterflies can help flowers reproduce. As they feed on nectar, pollen can stick to their bodies and travel with them to the next bloom."],
+  ["Painting: oil colors on canvas", "Painting uses color and brushwork to create an image. Oil paint dries slowly, giving you time to blend shadows and highlights on the canvas."],
+  ["Sculpture: carving marble into forms", "Sculpture creates a form you can look at from different angles. A marble sculptor reveals the shape by gradually removing stone."],
+  ["Photography: light, exposure and composition", "Photography involves choosing what to frame and how to capture the light. A fast shutter can freeze a splash, while a slow one makes moving water look smooth."],
+  ["Drawing: pencil sketches and shading", "Drawing can make a flat page look three-dimensional. Try shading one side of a circle and adding a shadow beneath it to turn it into a sphere."],
+  ["Pottery: shaping clay on a wheel", "Pottery starts with soft clay that you can shape by hand or on a spinning wheel. Firing it in a kiln makes it hard and durable."],
+  ["Ancient Egypt: pyramids and pharaohs", "Ancient Egyptian civilization grew along the Nile. Its pyramids were built as royal tombs and offer clues about how pharaohs prepared for the afterlife."],
+  ["Roman Empire: roads and aqueducts", "The Roman Empire connected distant communities through engineering. Roads moved people and goods, while aqueducts carried fresh water into cities."],
+  ["Silk Road: trade across Asia", "The Silk Road was a network of trade routes across Eurasia. Along with silk and spices, travelers carried ideas and traditions between communities."],
+  ["Renaissance: cultural change in Europe", "The Renaissance brought renewed interest in classical art and learning to Europe. You can see its influence in paintings that use perspective to create depth."],
+  ["Industrial Revolution: steam engines and factories", "The Industrial Revolution changed how people made goods. Steam-powered machines helped shift production from small workshops into large factories."],
+  ["Ada Lovelace: pioneer of computer programming", "Ada Lovelace was a mathematician who saw that machines could do more than arithmetic. She described how Charles Babbage’s proposed Analytical Engine could calculate a sequence of numbers."],
+  ["Marie Curie: physicist and chemist who studied radioactivity", "Marie Curie helped explain radioactivity and discovered polonium and radium with Pierre Curie. Her work earned her Nobel Prizes in both physics and chemistry."],
+  ["Albert Einstein: physicist known for relativity", "Albert Einstein changed how we understand space and time. One surprising consequence of relativity is that two clocks can tick at different rates depending on how they move."],
+  ["A. P. J. Abdul Kalam: aerospace scientist and former president of India", "A. P. J. Abdul Kalam was an Indian scientist who helped develop India’s satellite launch vehicles. He later became India’s president and encouraged young people to pursue science."],
+  ["Katherine Johnson: mathematician who calculated spaceflight trajectories", "Katherine Johnson was a NASA mathematician who worked out the paths spacecraft would take. She also checked the computer calculations for John Glenn’s flight around Earth."],
+])
+function describeEntry(item){
+ const text=item.metadata.trim()
+ const parts=text.match(/^(.+?)\s*(?:[:–—]|\s-\s)\s*(.+)$/s)
+ const subject=parts?parts[1].trim():text
+ const detail=parts?parts[2].trim():''
+ const sentence=subject.match(/^(.+?)\s+(is|was|are|were|studies|works|lives|has|likes|loves|plays|attends|enjoys)\s+(.+)$/is)
+ const name=sentence?sentence[1]:subject
+ if(topicReplies.has(text))return {name:subject,reply:topicReplies.get(text)}
+ if(!detail&&(!/\s/.test(text)||/^(who|what|where|when|why|how)\b/i.test(text)||/\?$/.test(text)))
+  return {name,reply:'I found the entry, but it doesn’t say much yet. Add a short sentence describing '+(item.category==='person'?'what the person studies or does.':'the topic.')}
+ let fact=text
+ if(parts&&!sentence){
+  const role=detail.replace(/^(?:he|she|they)\s+/i,'')
+  if(/^(is|was|are|were|studies|works|lives|has|likes|loves|plays|attends|enjoys)\b/i.test(role))fact=name+' '+role
+  else if(/^(?:[\p{L}-]+\s+)*(student|teacher|engineer|developer|artist|designer|scientist|writer|musician)[.!]?$/iu.test(role))
+   fact=name+' is '+(/^[aeio]/i.test(role)?'an ':'a ')+role
+  else if(/^(a|an|the)\s/i.test(role))fact=name+' is '+role
+  else if(role.toLowerCase().startsWith(name.toLowerCase()+' '))fact=role
+  else fact='the entry for '+name+' mentions '+detail
+ }
+ fact=fact.replace(/\bis a (college|university|school) student(?=[.!]?$)/i,'is studying at $1')
+ return {name,reply:'From your description, '+fact+(/[.!?]$/.test(fact)?'':'.')}
+}
+function searchReply(query,results){
+ const words=text=>text.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]
+ const ignored=new Set('who what where when why how tell me about explain give a an the and or is are was were do does did in on of for with to can you please compare vs between'.split(' '))
+ const terms=words(query).filter(w=>!ignored.has(w))
+ const includes=word=>terms.some(t=>t===word||t===word+'s'||t+'s'===word)
+ const title=item=>describeEntry(item).name
+ const list=values=>new Intl.ListFormat('en').format(values)
+ const category=Object.keys(names).find(id=>includes(names[id].toLowerCase())||terms.includes(id)||(id==='person'&&terms.includes('people')))
+ // A question may rank a different item in the same category first.
+ const candidates=[...new Map([...results,...items].map(item=>[item.metadata,item])).values()]
+ const ranked=candidates.map(item=>{
+  const subject=words(title(item))
+  const direct=subject.length&&subject.every(includes)
+  const score=direct?100+subject.length:subject.filter(w=>w.length>1&&includes(w)).length*5+
+    words(item.metadata.slice(title(item).length)).filter(w=>w.length>2&&includes(w)).length
+  return {item,score}
+ }).sort((a,b)=>b.score-a.score)
+ const best=ranked[0]
+ if(category&&best.score<5){
+  const topics=candidates.filter(i=>i.category===category).map(title).slice(0,5)
+  if(topics.length)return 'You can explore '+list(topics)+' in this category. Try searching for “'+topics[0]+'” to learn more.'
+ }
+ if(!best.score)return 'I couldn’t find a clear answer in this collection. Try a more specific name or topic, such as “'+title(results[0])+'”.'
+ const selected=ranked.filter(r=>r===best||(r.score>=5&&/\b(and|vs|versus|compare|between)\b/i.test(query))).slice(0,2)
+ return selected.map(({item})=>describeEntry(item).reply).join(' ')
+}
+async function search(vector){
+ if(Array.isArray(vector))inspected={label:$('query').value,vector}
+ const query=$('query').value.trim(),output=$('searchOutput')
+ output.textContent='Searching…'
+ const d=await api('/search?'+settings()).catch(error=>{
+  output.textContent='Search failed. Please try again.'
+  throw error
+ })
+ matches=d.results
+ const top=matches[0]
+ if(top){
+  output.replaceChildren(el('small','Answer for “'+query+'”'),el('p',searchReply(query,matches)))
+ }else output.textContent='No matches found.'
  for(const button of $('legend').children)button.setAttribute('aria-pressed',button.textContent.toLowerCase()===$('query').value.trim().toLowerCase())
  $('latency').textContent=d.latencyUs+' μs';$('hits').replaceChildren();$('benchmark').hidden=true
  if(!matches.length)$('hits').textContent='Add a demo vector to begin.'
@@ -244,22 +408,18 @@ async function search(){
  });draw()
 }
 async function reload(){
+ inspected=null
+ $('point').hidden=true
  items=await api('/items');coords=items.length?pca2D(items.map(i=>i.embedding)):[]
  $('count').textContent=items.length+' vectors · 16 dimensions'
  let d=await api('/hnsw-info')
+ renderDataset(d)
  $('layers').textContent=d.nodesPerLayer.map((n,i)=>'L'+i+' · '+n+' nodes / '+d.edgesPerLayer[i]+' links').join('   ')
  await search()
 }
 form('search',search)
 for(const i of ['metric','k','algo'])$(i).onchange=()=>task(search)
 form('add',async()=>{let metadata=$('description').value,category=$('cat').value;await api('/insert',{metadata,category,embedding:textToEmbedding(metadata,category)});await reload();$('description').value='';notify('Vector added')})
-$('compare').onclick=()=>task(async()=>{
- await search()
- let d=await api('/benchmark?'+settings()),b=$('benchmark');b.hidden=false;b.replaceChildren()
- for(const [label,t] of [['HNSW',d.hnswUs],['KD-tree',d.kdtreeUs],['Brute force',d.bruteforceUs]]){
- let m=el('meter','');m.max=Math.max(1,d.hnswUs,d.kdtreeUs,d.bruteforceUs);m.value=t;b.append(el('small',label+' · '+t+' μs'),m)
- }
-})
 function cloud(path,method='GET',body){
  const headers={apikey:conf.key,'Content-Type':'application/json',Prefer:'return=representation'}
  if(user)headers.Authorization='Bearer '+user.access_token
@@ -283,14 +443,15 @@ async function restore(parts){
 }
 async function save(){
  if(!user)return
- const data={content:{chunks:chunks.map(({title,preview})=>({title,text:preview})),history:historyList,model:conf.embedModel,dims:(await api('/status')).docDims},version:crypto.randomUUID()}
+ const data={content:{notes,chunks:chunks.map(({title,preview})=>({title,text:preview})),history:historyList,model:conf.embedModel,dims:(await api('/status')).docDims},version:crypto.randomUUID()}
  const r=await cloud('/rest/v1/workspaces'+(version?'?version=eq.'+version:''),version?'PATCH':'POST',data).catch(e=>{throw Error('Changes are unsaved. '+e.message)})
  if(!r.length)throw Error('Another tab changed this workspace. Changes here are unsaved.')
  version=r[0].version
 }
 function renderDocs(){
- $('privacy').textContent='Text is processed on the VectorDB Render server. '+(user?'Signed in · Documents and chat sync to Supabase.':'Guest · Temporary until reload, restart or 30 minutes idle. Sign in to save.')
+ $('privacy').textContent='Text is processed by this VectorDB server. '+(user?'Signed in · Documents and chat sync to Supabase.':'Guest · Temporary until reload, restart or 30 minutes idle. Sign in to save.')
  $('model').textContent=conf.genModel+' · Answers quote the closest matching passage.'
+ renderSources()
  $('passages').replaceChildren();$('answers').replaceChildren()
  for(const c of chunks){
   let entry=el('details',''),del=el('button','Delete passage')
@@ -300,38 +461,22 @@ function renderDocs(){
  for(const a of historyList){
   let row=el('article','');row.append(el('strong',a.question),el('p',a.answer||'Closest passages'))
   a.contexts.forEach((c,i)=>{let s=el('details','');s.append(el('summary','['+(i+1)+'] '+c.title),el('p',c.text));row.append(s)})
+  if(a.contexts.length){
+   const pin=el('button','Save to notebook')
+   pin.onclick=()=>task(()=>addNote(a.question,(a.answer||a.contexts[0].text)+'\n\nSource · '+a.contexts[0].title))
+   row.append(pin)
+  }
   $('answers').append(row)
  }
 }
-$('file').onchange=()=>task(async()=>{let f=$('file').files[0];if(!f)return;if(f.size>48000)throw Error('File too large');$('title').value=f.name;$('body').value=await f.text()})
-form('upload',async()=>{await ensureIndex();await api('/doc/insert',{title:$('title').value,text:$('body').value});chunks=await api('/doc/list');$('upload').reset();renderDocs();await save();notify('Document indexed')})
+
+form('upload',async()=>{await ensureIndex();await api('/doc/insert',{title:$('title').value,text:$('body').value});chunks=await api('/doc/list');$('upload').reset();$('fileInfo').textContent='';renderDocs();await save();notify('Document indexed')})
 form('ask',async mode=>{
  await ensureIndex()
- let question=$('question').value,d=await api('/doc/'+(mode||'ask'),{question})
+ let question=$('question').value,d=await api('/doc/'+(mode||'ask'),{question,...($('source').value?{source:$('source').value}:{})})
  historyList=[{question,...d},...historyList].slice(0,15);renderDocs();await save()
 })
-$('account').onclick=()=>task(async()=>{
- if(!user){$('login').showModal();return}
- try{await Promise.allSettled([api('/reset',{}),cloud('/auth/v1/logout?scope=local','POST')])}finally{location.reload()}
-})
-$('close').onclick=()=>$('login').close()
-form('auth',async mode=>{
- if(!conf?.url)throw Error('Accounts are unavailable on this server')
- await ensureIndex()
- const register=mode==='register'
- const session=await cloud('/auth/v1/'+(register?'signup':'token?grant_type=password'),'POST',{email:$('email').value,password:$('password').value})
- if(!session.access_token){$('authMsg').textContent='Check your email to confirm, then return here to sign in.';return}
- user=session
- let old=sid
- try{
- const [row]=await cloud('/rest/v1/workspaces?select=content,version')
- if(row){
- if(chunks.length&&!confirm('Replace these temporary passages with your saved workspace?')){user=null;return}
- await restore(row.content.chunks)
- version=row.version;historyList=row.content.history
- }else await save()
- }catch(e){user=null;sid=old;throw e}
- $('auth').reset();$('login').close();$('account').textContent='Sign out';renderDocs();tab(true)
-})
-task(async()=>{conf=await api('/status');renderDocs();await reload()})
-</script></body></html>
+</script>
+<script src="/studio.js"></script><script src="/question-bank.js"></script><script src="/accounts.js"></script>
+<script>task(async()=>{conf=await api('/status');setupAccounts();renderDocs();renderNotes();await reload()})</script>
+</body></html>

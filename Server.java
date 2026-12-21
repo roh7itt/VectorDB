@@ -13,8 +13,17 @@ public class Server {
     static Models models;
     static Index seed;
     static byte[] page;
+    static final Map<String,String> assets=Map.of(
+        "GET /question-bank.js","question-bank.js",
+        "GET /studio.js","studio.js","GET /studio.css","studio.css","GET /accounts.js","accounts.js",
+        "GET /pdf.min.mjs","build/pdf.min.mjs","GET /pdf.worker.min.mjs","build/pdf.worker.min.mjs");
     static final String url=System.getenv().getOrDefault("SUPABASE_URL","");
     static final String key=System.getenv().getOrDefault("SUPABASE_PUBLISHABLE_KEY","");
+    static final Map<String,String> firebase=Map.of(
+        "apiKey",System.getenv().getOrDefault("FIREBASE_API_KEY",""),
+        "authDomain",System.getenv().getOrDefault("FIREBASE_AUTH_DOMAIN",""),
+        "projectId",System.getenv().getOrDefault("FIREBASE_PROJECT_ID",""),
+        "appId",System.getenv().getOrDefault("FIREBASE_APP_ID",""));
 
     static void check(boolean ok,String msg) {
         if(!ok) throw new IllegalArgumentException(msg);
@@ -63,7 +72,34 @@ public class Server {
                 case "GET /hnsw-info": return demo.info();
                 case "GET /status": return Map.of("demoCount",demo.items.size(),"demoDims",16,"docCount",titles.size(),
                     "docDims",dims,"embedModel",Models.name,"genModel",Models.chat,"ollamaAvailable",Models.ollama!=null,
-                    "url",url,"key",key);
+                    "url",url,"key",key,"firebase",firebase);
+                case "POST /dataset/reset": {
+                    demo=seed;
+                    return Map.of("count",demo.items.size());
+                }
+                case "POST /dataset/import": {
+                    // Validate the entire file before swapping the session index.
+                    check(body.has("items") && body.get("items").isJsonArray(),"Expected an items array");
+                    var rows=body.getAsJsonArray("items");
+                    check(rows.size()>0 && rows.size()<=100,"Import 1–100 vectors");
+                    var allowed=new HashSet<String>();
+                    for(Item item:seed.items.values()) allowed.add(item.category());
+                    var replacement=new ArrayList<Item>();
+                    for(JsonElement row:rows) {
+                        check(row.isJsonObject(),"Each row must be an object");
+                        var obj=row.getAsJsonObject();
+                        String category=field(obj,"category",32);
+                        check(allowed.contains(category),"Unknown category: "+category);
+                        check(obj.has("embedding") && obj.get("embedding").isJsonArray(),"Expected an embedding array");
+                        for(var value:obj.getAsJsonArray("embedding"))
+                            check(value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber(),"Embedding values must be numbers");
+                        replacement.add(new Item(replacement.size()+1,field(obj,"metadata",200),category,
+                            valid(json.fromJson(obj.get("embedding"),double[].class))));
+                    }
+                    demo=new Index(replacement);
+                    next=Math.max(next,replacement.size()+1);
+                    return Map.of("count",replacement.size());
+                }
                 case "POST /insert": {
                     check(demo.items.size()<100,"Demo limit is 100 vectors");
                     var items=new ArrayList<>(demo.items.values());
@@ -79,24 +115,47 @@ public class Server {
                     var times=new HashMap<String,Object>();
                     times.put("itemCount",demo.items.size());
                     boolean bench=route.endsWith("benchmark");
+                    var report=new LinkedHashMap<String,Object>();
+                    var truth=new HashSet<Integer>();
                     for(String a:bench?Index.algorithms:List.of(algo)) {
                         long start=System.nanoTime();
                         var hits=demo.search(q,k,metric,a);
                         long us=(System.nanoTime()-start)/1000;
                         if(!bench) return Map.of("results",hits,"algo",a,"metric",metric,"latencyUs",us);
-                        times.put(a+"Us",us);
+                        if(a.equals("bruteforce")) for(Hit hit:hits) truth.add(hit.id());
+                        long matched=hits.stream().filter(h->truth.contains(h.id())).count();
+                        long[] samples=new long[15];
+                        for(int i=0;i<samples.length;i++) {
+                            long t=System.nanoTime();
+                            demo.search(q,k,metric,a);
+                            samples[i]=System.nanoTime()-t;
+                        }
+                        Arrays.sort(samples);
+                        times.put(a+"Us",samples[7]/1000.0);
+                        report.put(a,Map.of("medianUs",samples[7]/1000.0,"maxUs",samples[14]/1000.0,
+                            "recall",truth.isEmpty()?0:matched/(double)truth.size(),"samples",samples.length));
                     }
+                    times.put("report",report);
                     return times;
                 }
                 case "GET /doc/list": return docs.items.values().stream().map(i->Map.of("id",i.id(),"title",titles.get(i.id()),
                     "preview",i.metadata(),"words",i.metadata().split("\\s+").length)).toList();
                 case "POST /doc/insert": {
-                    String text=field(body,"text",12000),title=field(body,"title",120);
+                    field(body,"text",12000);
+                    String text=body.get("text").getAsString(),title=field(body,"title",120);
+                    check(text.length()<=12000,"Maximum 12,000 characters");
                     var parts=new ArrayList<String>();
-                    for(String sentence:text.split("(?<=[.!?])\\s+|\\R+")) {
-                        for(int i=0;i<sentence.length();i+=450) {
-                            String chunk=sentence.substring(i,Math.min(i+450,sentence.length())).trim();
-                            if(!chunk.isEmpty()) parts.add(chunk);
+                    var labels=new ArrayList<String>();
+                    String[] pages=text.split("\\f",-1);
+                    check(pages.length<=64,"Choose up to 64 pages");
+                    for(int pageNo=0;pageNo<pages.length;pageNo++) {
+                        String label=pages.length==1?title:title+" · p. "+(pageNo+1);
+                        check(label.length()<=120,"Use a shorter title");
+                        for(String sentence:pages[pageNo].split("(?<=[.!?])\\s+|\\R+")) {
+                            for(int i=0;i<sentence.length();i+=450) {
+                                String chunk=sentence.substring(i,Math.min(i+450,sentence.length())).trim();
+                                if(!chunk.isEmpty()) {parts.add(chunk);labels.add(label);}
+                            }
                         }
                     }
                     check(!parts.isEmpty() && parts.size()+titles.size()<=64,"Use up to 64 passages per session");
@@ -110,7 +169,7 @@ public class Server {
                         items.add(new Item(serial++,part,"doc",v));
                     }
                     docs=new Index(items);
-                    for(int id:ids) titles.put(id,title);
+                    for(int i=0;i<ids.size();i++) titles.put(ids.get(i),labels.get(i));
                     return Map.of("ids",ids,"chunks",ids.size(),"dims",dims);
                 }
                 case "POST /doc/search","POST /doc/ask": {
@@ -118,7 +177,13 @@ public class Server {
                     int k=body.has("k")?body.get("k").getAsInt():3;
                     check(k>=1 && k<=10,"Choose 1–10 sources");
                     check(!titles.isEmpty(),"Add a document first");
-                    var hits=docs.search(models.embed(question),k,"cosine","hnsw");
+                    Index source=docs;
+                    if(body.has("source")) {
+                        String title=field(body,"source",120);
+                        source=new Index(docs.items.values().stream().filter(i->title.equals(titles.get(i.id()))).toList());
+                        check(!source.items.isEmpty(),"Select an available source");
+                    }
+                    var hits=source.search(models.embed(question),k,"cosine","hnsw");
                     var contexts=hits.stream().map(h->Map.of("id",h.id(),"title",titles.get(h.id()),"text",h.metadata(),"distance",h.distance())).toList();
                     if(route.endsWith("search")) return Map.of("contexts",contexts);
                     return Map.of("contexts",contexts,"answer",models.answer(question,hits),"model",Models.chat,"docCount",titles.size());
@@ -144,6 +209,12 @@ public class Server {
             int code=200;
             byte[] data;
             if(html) data=page;
+            else if(assets.containsKey(route)) {
+                var file=Path.of(assets.get(route));
+                headers.set("Content-Type",route.endsWith(".css")?"text/css":"text/javascript");
+                if(Files.isRegularFile(file)) data=Files.readAllBytes(file);
+                else {code=404;data=new byte[0];}
+            }
             else if(route.equals("GET /healthz")) data="{\"ok\":true}".getBytes(UTF_8);
             else if(!work.tryAcquire()) {code=429;data="{\"error\":\"Busy, retry shortly\"}".getBytes(UTF_8);}
             else try {
@@ -153,8 +224,9 @@ public class Server {
                     String[] a=pair.split("=",2);
                     if(a.length==2) params.put(a[0],URLDecoder.decode(a[1],UTF_8));
                 }
-                byte[] bytes=x.getRequestBody().readNBytes(65537);
-                check(bytes.length<=65536,"Payload too large");
+                int limit=route.equals("POST /dataset/import")?262144:65536;
+                byte[] bytes=x.getRequestBody().readNBytes(limit+1);
+                check(bytes.length<=limit,"Payload too large");
                 JsonObject body=bytes.length==0?new JsonObject():json.fromJson(new String(bytes,UTF_8),JsonObject.class);
                 check(body!=null,"Invalid body");
                 String id=x.getRequestHeaders().getFirst("X-Session");
@@ -182,7 +254,7 @@ public class Server {
         page=Files.readAllBytes(Path.of("index.html"));
         models=new Models();
         int port=Integer.parseInt(System.getenv().getOrDefault("PORT","8080"));
-        var server=HttpServer.create(new InetSocketAddress("0.0.0.0",port),64);
+        var server=HttpServer.create(new InetSocketAddress(System.getenv().getOrDefault("HOST","127.0.0.1"),port),64);
         server.createContext("/",Server::handle);
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.start();

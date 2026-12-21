@@ -1148,5 +1148,120 @@
       0.865,
       0.821
     ]
+  },
+  {
+    "id": 51,
+    "metadata": "Ada Lovelace: pioneer of computer programming",
+    "category": "person",
+    "embedding": [
+      0.865,
+      0.934,
+      0.78,
+      0.74,
+      0.934,
+      0.864,
+      0.769,
+      0.82,
+      0.88,
+      0.83,
+      0.852,
+      0.785,
+      0.826,
+      0.91,
+      0.839,
+      0.715
+    ]
+  },
+  {
+    "id": 52,
+    "metadata": "Marie Curie: physicist and chemist who studied radioactivity",
+    "category": "person",
+    "embedding": [
+      0.903,
+      0.85,
+      0.846,
+      0.729,
+      0.926,
+      0.83,
+      0.863,
+      0.716,
+      0.935,
+      0.825,
+      0.863,
+      0.72,
+      0.927,
+      0.838,
+      0.847,
+      0.739
+    ]
+  },
+  {
+    "id": 53,
+    "metadata": "Albert Einstein: physicist known for relativity",
+    "category": "person",
+    "embedding": [
+      0.85,
+      0.864,
+      0.86,
+      0.72,
+      0.895,
+      0.91,
+      0.755,
+      0.811,
+      0.881,
+      0.838,
+      0.864,
+      0.741,
+      0.863,
+      0.931,
+      0.761,
+      0.784
+    ]
+  },
+  {
+    "id": 54,
+    "metadata": "A. P. J. Abdul Kalam: aerospace scientist and former president of India",
+    "category": "person",
+    "embedding": [
+      0.916,
+      0.93,
+      0.803,
+      0.716,
+      0.856,
+      0.921,
+      0.857,
+      0.756,
+      0.825,
+      0.863,
+      0.855,
+      0.813,
+      0.859,
+      0.825,
+      0.8,
+      0.819
+    ]
+  },
+  {
+    "id": 55,
+    "metadata": "Katherine Johnson: mathematician who calculated spaceflight trajectories",
+    "category": "person",
+    "embedding": [
+      0.839,
+      0.83,
+      0.756,
+      0.715,
+      0.83,
+      0.838,
+      0.779,
+      0.753,
+      0.879,
+      0.894,
+      0.838,
+      0.81,
+      0.929,
+      0.934,
+      0.865,
+      0.821
+    ]
   }
 ]

@@ -16,3 +16,8 @@ bin/
 # OS files
 .DS_Store
 Thumbs.db
+*-debug.log
+.firebase/
+.env
+.env.*
+!.env.example

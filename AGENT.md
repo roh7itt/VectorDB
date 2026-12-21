@@ -1,14 +1,20 @@
 # VectorDB Java migration and launch
 
+**Release hold.** Keep this revision local until the owner explicitly requests deployment. Do not push, trigger a deploy, publish Firebase rules or change production settings. The main branch auto-deploys to Render.
+
 Build a public AI-powered website where visitors can upload documents, search by meaning and ask questions with citations. Keep the interactive vector map and algorithm comparisons. Complete the Java migration first, redesign the interface second, and deploy the tested app to Render last.
 
 ## Guest and registered access
+
+- Offer Google sign-in through Firebase Auth alongside email and guest access. Exchange the Google provider ID token with Supabase Auth so workspace ownership continues to use the existing user UUID and row policies. Keep secrets out of the browser.
 
 - Guests can upload, search and chat immediately in a private temporary session. Show when their work expires and offer registration to save it.
 - Registered users can sign in from another device and reopen saved documents and conversations. Store account data outside the Java process so it survives restarts.
 - Verify that a guest session expires, that saved work survives a restart and that signing out on a shared device hides the previous user's documents and chat history.
 
 ## Public document workflow
+
+Keep standalone PDF question generation in the browser. Preserve page references, distinguish self-review from automatically scored questions, and export a separate answer key. Include Person throughout the lab, import validation and category analytics.
 
 1. Explain where document text will be processed and how long it will be kept before upload.
 2. Accept a document, split its text into chunks and create embeddings. Show when indexing finishes or fails.
@@ -23,7 +29,7 @@ Use the extracted project as the working copy. Keep [Your-OWN-AI](https://github
 
 Use Java 21 as the proposed baseline. Review the draft in `Index.java` and the extracted records in `demo.json` against `main.cpp`. Keep the original source available until the replacement passes the checks below.
 
-- Preserve the 20 original 16-dimensional vectors and 30 examples for Music, Science, Travel, Nature, Art and History. Keep the map, category buttons and insert menu in sync. Keep model-generated document embeddings in a separate index with their own dimension.
+- Preserve the 20 original 16-dimensional vectors and 35 examples for Music, Science, Travel, Nature, Art, History and Person. Keep the map, category buttons and insert menu in sync. Keep model-generated document embeddings in a separate index with their own dimension.
 - Support brute force, KD-tree and HNSW search with cosine, Euclidean and Manhattan distance. Rank by increasing distance. Report actual timings in microseconds.
 - Preserve the JSON contracts used by `index.html`. Validate dimensions, finite values, request sizes and result counts. Return clear errors for invalid input. Keep reads and index updates consistent under concurrent requests.
 - Preserve local Ollama support. Split documents into chunks, embed with `nomic-embed-text`, retrieve the closest chunks and answer with `llama3.2`. Show sources. Keep demo search usable when Ollama is unavailable.
